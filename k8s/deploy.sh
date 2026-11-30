@@ -71,6 +71,9 @@ kubectl rollout status deployment/jurisai-grafana -n jurisai --timeout=120s
 echo "Waiting for ollama..."
 kubectl rollout status deployment/jurisai-ollama -n jurisai --timeout=180s
 
+echo "Downloading Ollama LLM model inside cluster..."
+kubectl exec -i deployment/jurisai-ollama -n jurisai -- ollama pull qwen2.5:0.5b
+
 echo ""
 echo "=== [5/6] Cluster Pod Status ==="
 kubectl get pods -n jurisai -o wide

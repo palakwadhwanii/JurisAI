@@ -32,13 +32,6 @@ spec:
           volumeMounts:
             - name: ollama-storage
               mountPath: /root/.ollama
-          lifecycle:
-            postStart:
-              exec:
-                command:
-                  - /bin/sh
-                  - -c
-                  - "sleep 3 && ollama pull qwen2.5:0.5b &"
       volumes:
         - name: ollama-storage
           persistentVolumeClaim:
