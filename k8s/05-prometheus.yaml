@@ -1,0 +1,86 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jurisai-prometheus-config
+  namespace: jurisai
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    scrape_configs:
+      - job_name: "jurisai-backend"
+        metrics_path: "/metrics"
+        scrape_interval: 5s
+        static_configs:
+          - targets: ["jurisai-backend:8000"]
+            labels:
+              environment: "kubernetes"
+              app: "jurisai"
+              service: "fastapi-backend"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jurisai-prometheus
+  namespace: jurisai
+  labels:
+    app: jurisai-prometheus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jurisai-prometheus
+  template:
+    metadata:
+      labels:
+        app: jurisai-prometheus
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:latest
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.tsdb.path=/prometheus"
+            - "--web.enable-lifecycle"
+          ports:
+            - containerPort: 9090
+              name: http
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+          volumeMounts:
+            - name: config-volume
+              mountPath: /etc/prometheus
+            - name: storage-volume
+              mountPath: /prometheus
+      volumes:
+        - name: config-volume
+          configMap:
+            name: jurisai-prometheus-config
+        - name: storage-volume
+          persistentVolumeClaim:
+            claimName: jurisai-prometheus-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jurisai-prometheus
+  namespace: jurisai
+  labels:
+    app: jurisai-prometheus
+spec:
+  type: NodePort
+  ports:
+    - port: 9090
+      targetPort: 9090
+      nodePort: 30090
+      name: http
+  selector:
+    app: jurisai-prometheus

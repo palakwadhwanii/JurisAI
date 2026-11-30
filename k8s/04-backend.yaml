@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jurisai-backend
+  namespace: jurisai
+  labels:
+    app: jurisai-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jurisai-backend
+  template:
+    metadata:
+      labels:
+        app: jurisai-backend
+    spec:
+      containers:
+        - name: backend
+          image: jurisai-backend:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - "if [ ! -f /app/chroma_db/chroma.sqlite3 ]; then python build_vector_db.py; fi && python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000"
+          ports:
+            - containerPort: 8000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: jurisai-config
+          resources:
+            requests:
+              cpu: "300m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "2Gi"
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: chroma-storage
+              mountPath: /app/chroma_db
+      volumes:
+        - name: chroma-storage
+          persistentVolumeClaim:
+            claimName: jurisai-chroma-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jurisai-backend
+  namespace: jurisai
+  labels:
+    app: jurisai-backend
+spec:
+  type: NodePort
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30800
+      name: http
+  selector:
+    app: jurisai-backend

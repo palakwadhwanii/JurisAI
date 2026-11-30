@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jurisai-grafana-datasources
+  namespace: jurisai
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://jurisai-prometheus:9090
+        isDefault: true
+        editable: false
+        jsonData:
+          timeInterval: "5s"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jurisai-grafana
+  namespace: jurisai
+  labels:
+    app: jurisai-grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jurisai-grafana
+  template:
+    metadata:
+      labels:
+        app: jurisai-grafana
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: GF_SECURITY_ALLOW_EMBEDDING
+              value: "true"
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "true"
+            - name: GF_AUTH_ANONYMOUS_ORG_ROLE
+              value: "Viewer"
+            - name: GF_USERS_DEFAULT_THEME
+              value: "dark"
+          ports:
+            - containerPort: 3000
+              name: http
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+          volumeMounts:
+            - name: datasources-volume
+              mountPath: /etc/grafana/provisioning/datasources
+            - name: storage-volume
+              mountPath: /var/lib/grafana
+      volumes:
+        - name: datasources-volume
+          configMap:
+            name: jurisai-grafana-datasources
+        - name: storage-volume
+          persistentVolumeClaim:
+            claimName: jurisai-grafana-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jurisai-grafana
+  namespace: jurisai
+  labels:
+    app: jurisai-grafana
+spec:
+  type: NodePort
+  ports:
+    - port: 3000
+      targetPort: 3000
+      nodePort: 30030
+      name: http
+  selector:
+    app: jurisai-grafana
