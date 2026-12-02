@@ -3,6 +3,7 @@ import { getApiUrl } from '../api/config';
 import HumanReadableLegalCard from './HumanReadableLegalCard';
 import CaseChat from './CaseChat';
 import ObservabilityModal from './ObservabilityModal';
+import LiveGrafanaDashboard from './LiveGrafanaDashboard';
 import { 
   FileText, 
   BookOpen, 
@@ -1170,10 +1171,17 @@ export default function WorkspaceMainContent({
             </div>
           </div>
 
-          {/* Live Embedded Grafana Dashboard Card */}
+          {/* Live Embedded Grafana Dashboard Card (Smart Auto-Switch: Docker Grafana iframe vs Vercel Live In-App Dashboard) */}
           <div className="legal-card" style={{ marginBottom: '2rem' }}>
             {(() => {
-              const grafanaUrl = import.meta.env.VITE_GRAFANA_URL || 'http://localhost:3000/d/jurisai-observability-dashboard?orgId=1&kiosk=tv';
+              const envGrafanaUrl = import.meta.env.VITE_GRAFANA_URL;
+              const isLocalHost =
+                typeof window !== 'undefined' &&
+                ['localhost', '127.0.0.1'].includes(window.location.hostname);
+              const useGrafanaIframe = Boolean(envGrafanaUrl) || isLocalHost;
+              const grafanaUrl =
+                envGrafanaUrl ||
+                'http://localhost:3000/d/jurisai-observability-dashboard?orgId=1&kiosk=tv';
 
               return (
                 <>
@@ -1204,37 +1212,43 @@ export default function WorkspaceMainContent({
                       >
                         <Activity size={14} /> Observability Center
                       </button>
-                      <a
-                        href={grafanaUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn-legal-secondary"
-                        style={{ textDecoration: 'none', fontSize: '12px', padding: '0.45rem 0.75rem', display: 'flex', alignItems: 'center', gap: '5px' }}
-                      >
-                        Open Grafana (Port 3000) <ExternalLink size={12} />
-                      </a>
+                      {useGrafanaIframe && (
+                        <a
+                          href={grafanaUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn-legal-secondary"
+                          style={{ textDecoration: 'none', fontSize: '12px', padding: '0.45rem 0.75rem', display: 'flex', alignItems: 'center', gap: '5px' }}
+                        >
+                          Open Grafana (Port 3000) <ExternalLink size={12} />
+                        </a>
+                      )}
                     </div>
                   </div>
 
-                  <div style={{
-                    borderRadius: '8px',
-                    overflow: 'hidden',
-                    border: '1.5px solid var(--court-parchment-border)',
-                    backgroundColor: '#FAFAFA',
-                    boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.05)'
-                  }}>
-                    <iframe
-                      src={grafanaUrl}
-                      title="JurisAI Observability Dashboard"
-                      width="100%"
-                      height="650"
-                      style={{
-                        border: 'none',
-                        display: 'block',
-                        backgroundColor: '#FFFFFF'
-                      }}
-                    />
-                  </div>
+                  {useGrafanaIframe ? (
+                    <div style={{
+                      borderRadius: '8px',
+                      overflow: 'hidden',
+                      border: '1.5px solid var(--court-parchment-border)',
+                      backgroundColor: '#FAFAFA',
+                      boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.05)'
+                    }}>
+                      <iframe
+                        src={grafanaUrl}
+                        title="JurisAI Observability Dashboard"
+                        width="100%"
+                        height="650"
+                        style={{
+                          border: 'none',
+                          display: 'block',
+                          backgroundColor: '#FFFFFF'
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <LiveGrafanaDashboard analysisData={analysisData} />
+                  )}
 
                   <div style={{
                     marginTop: '0.75rem',
